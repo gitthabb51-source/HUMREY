@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Аналитика записей</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; background: linear-gradient(180deg, #08111d 0%, #0b121b 55%, #101a27 100%); color: #f1efe9; }
+    a { color: inherit; text-decoration: none; }
+    .page { padding: 28px 32px; display: grid; gap: 22px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 26px; background: rgba(12, 16, 24, 0.92); border: 1px solid rgba(255,255,255,0.08); border-radius: 28px; backdrop-filter: blur(12px); }
+    .topbar h1 { margin: 0; font-size: clamp(1.5rem, 2.2vw, 2.2rem); letter-spacing: 0.03em; }
+    .topbar .back-link { display: inline-flex; align-items: center; gap: 0.55rem; padding: 12px 18px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; font-weight: 700; }
+    .overview-grid { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 20px; }
+    .overview-card { padding: 24px; border-radius: 28px; background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03)); border: 1px solid rgba(255,255,255,0.09); box-shadow: 0 34px 90px rgba(0,0,0,0.25); min-height: 180px; display: flex; flex-direction: column; justify-content: space-between; }
+    .overview-card .label { color: #c8bfae; text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.78rem; margin-bottom: 14px; }
+    .overview-card .value { color: #fff; font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 800; margin: 0; }
+    .overview-card .note { color: rgba(241,239,233,0.75); line-height: 1.6; margin: 16px 0 0; }
+    .chart-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+    .panel { padding: 24px; border-radius: 28px; background: rgba(11, 16, 26, 0.94); border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 34px 90px rgba(0,0,0,0.22); }
+    .panel h2 { margin: 0 0 18px; font-size: 1.2rem; color: #fff; }
+    .stat-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 18px; margin-bottom: 16px; }
+    .stat-row:last-child { margin-bottom: 0; }
+    .bar-list { display: grid; gap: 12px; }
+    .bar-item { display: grid; gap: 8px; }
+    .bar-title { display: flex; justify-content: space-between; color: #cfc7bd; font-size: 0.96rem; }
+    .bar-track { height: 14px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, rgba(184,155,109,0.9), rgba(255,255,255,0.22)); }
+    .table { width: 100%; border-collapse: collapse; }
+    .table th, .table td { padding: 14px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .table th { color: #c8bfae; font-size: 0.84rem; text-transform: uppercase; letter-spacing: 0.12em; }
+    .table td { color: #f1efe9; font-size: 0.95rem; }
+    .table tr:last-child td { border-bottom: none; }
+    .pill { display: inline-flex; align-items: center; justify-content: center; padding: 10px 16px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.09); color: #f1efe9; font-size: 0.85rem; }
+    .panel.small { min-height: 320px; }
+    .page { position: relative; }
+    .page.blurred { filter: blur(10px); pointer-events: none; user-select: none; }
+    body.style-white { background: #f8fafc; color: #1f2937; }
+    body.style-white a { color: inherit; }
+    body.style-white .topbar { background: #ffffff; border-color: rgba(148,163,184,0.3); }
+    body.style-white .topbar .back-link { background: rgba(15,23,42,0.18); border-color: rgba(15,23,42,0.18); color: #ffffff; }
+    body.style-white .overview-card,
+    body.style-white .panel { background: #ffffff; border-color: rgba(148,163,184,0.3); box-shadow: 0 24px 60px rgba(15,23,42,0.08); }
+    body.style-white .overview-card .label,
+    body.style-white .bar-title,
+    body.style-white .table th { color: #475569; }
+    body.style-white .overview-card .value { color: #111827; }
+    body.style-white .overview-card .note,
+    body.style-white .table td { color: #6b7280; }
+    body.style-white .panel h2 { color: #111827; }
+    body.style-white .stat-row .bar-title span { color: #475569; }
+    body.style-white .bar-track { background: rgba(15,23,42,0.08); }
+    body.style-white .bar-fill { background: linear-gradient(90deg, rgba(34,197,94,0.85), rgba(74,222,128,0.55)); }
+    body.style-white .pill { background: rgba(15,23,42,0.06); border-color: rgba(15,23,42,0.12); color: #111827; }
+    body.style-modern { background-color: #070c18; background-image: radial-gradient(circle at 10% 12%, rgba(56,139,255,0.16), transparent 15%), linear-gradient(140deg, #080f1f 0%, #111b2f 100%); color: #e2e8f0; }
+    body.style-modern .topbar,
+    body.style-modern .overview-card,
+    body.style-modern .panel { background: rgba(10,18,34,0.94); border-color: rgba(56,139,255,0.18); box-shadow: 0 34px 90px rgba(0,0,0,0.25); }
+    body.style-modern .topbar .back-link { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); color: #ffffff; }
+    body.style-modern .overview-card .label,
+    body.style-modern .bar-title,
+    body.style-modern .table th { color: #94a3b8; }
+    body.style-modern .overview-card .value,
+    body.style-modern .panel h2,
+    body.style-modern .table td { color: #e2e8f0; }
+    body.style-modern .stat-row .bar-title span { color: #cbd5e1; }
+    body.style-modern .bar-track { background: rgba(255,255,255,0.05); }
+    body.style-modern .bar-fill { background: linear-gradient(90deg, rgba(56,189,248,0.9), rgba(59,130,246,0.8)); }
+    body.style-retro { background-color: #1c120c; background-image: radial-gradient(circle at 18% 16%, rgba(244,196,130,0.18), transparent 16%), linear-gradient(135deg, #1f140f 0%, #291814 100%); color: #f5e8d8; }
+    body.style-retro .topbar,
+    body.style-retro .overview-card,
+    body.style-retro .panel { background: rgba(31,20,13,0.96); border-color: rgba(212,150,84,0.18); box-shadow: 0 34px 90px rgba(0,0,0,0.22); }
+    body.style-retro .topbar .back-link { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); color: #ffffff; }
+    body.style-retro .overview-card .label,
+    body.style-retro .bar-title,
+    body.style-retro .table th { color: #d8cab8; }
+    body.style-retro .overview-card .value,
+    body.style-retro .panel h2,
+    body.style-retro .table td { color: #f5e8d8; }
+    body.style-retro .stat-row .bar-title span { color: #d8cab8; }
+    body.style-retro .bar-track { background: rgba(255,255,255,0.05); }
+    body.style-retro .bar-fill { background: linear-gradient(90deg, rgba(251,191,36,0.9), rgba(245,158,11,0.7)); }
+    body.style-crimson { background-color: #110909; background-image: radial-gradient(circle at top left, rgba(255,75,75,0.16), transparent 20%), linear-gradient(135deg, #1a0b0b 0%, #190b0e 100%); color: #ffe6e6; }
+    body.style-crimson .topbar,
+    body.style-crimson .overview-card,
+    body.style-crimson .panel { background: rgba(20,10,10,0.92); border-color: rgba(248,113,113,0.18); box-shadow: 0 34px 90px rgba(0,0,0,0.26); }
+    body.style-crimson .topbar .back-link { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); color: #ffffff; }
+    body.style-crimson .overview-card .label,
+    body.style-crimson .bar-title,
+    body.style-crimson .table th { color: #f8d7d7; }
+    body.style-crimson .overview-card .value,
+    body.style-crimson .panel h2,
+    body.style-crimson .table td { color: #ffffff; }
+    body.style-crimson .stat-row .bar-title span { color: #f2c6c6; }
+    body.style-crimson .bar-track { background: rgba(255,255,255,0.05); }
+    body.style-crimson .bar-fill { background: linear-gradient(90deg, rgba(248,113,113,0.9), rgba(251,191,36,0.7)); }
+    body.style-cyber { background-color: #090b12; background-image: radial-gradient(circle at 20% 20%, rgba(56,189,248,0.12), transparent 18%), linear-gradient(170deg, #080a13 0%, #0b1225 100%); color: #e5f3ff; }
+    body.style-cyber .topbar,
+    body.style-cyber .overview-card,
+    body.style-cyber .panel { background: rgba(8,14,26,0.94); border-color: rgba(59,130,246,0.22); box-shadow: 0 34px 90px rgba(0,0,0,0.24); }
+    body.style-cyber .topbar .back-link { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); color: #ffffff; }
+    body.style-cyber .overview-card .label,
+    body.style-cyber .bar-title,
+    body.style-cyber .table th { color: #a5c9ff; }
+    body.style-cyber .overview-card .value,
+    body.style-cyber .panel h2,
+    body.style-cyber .table td { color: #e5f3ff; }
+    body.style-cyber .stat-row .bar-title span { color: #c7d9ff; }
+    body.style-cyber .bar-track { background: rgba(255,255,255,0.06); }
+    body.style-cyber .bar-fill { background: linear-gradient(90deg, rgba(56,189,248,0.9), rgba(168,85,247,0.7)); }
+    @media (max-width: 980px) { .overview-grid, .chart-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 620px) { .page { padding: 18px 16px; } }
+    @media (max-width: 480px) { 
+      .page { padding: 12px 12px; }
+      .topbar { padding: 16px 12px; flex-direction: column; gap: 12px; }
+      .topbar h1 { font-size: 1.2rem; }
+      .topbar p { font-size: 0.8rem; margin: 6px 0 0 !important; }
+      .overview-grid, .chart-grid { gap: 12px; }
+      .panel { padding: 14px; }
+      .panel h2 { font-size: 1rem; }
+      .stat-row { gap: 8px; }
+      .stat-row .bar-title span { font-size: 0.75rem; }
+      .bar-track { height: 6px; border-radius: 3px; }
+    }
+    @media (max-width: 375px) {
+      .page { padding: 10px 10px; }
+      .topbar { padding: 12px 10px; }
+      .topbar h1 { font-size: 1.1rem; }
+      .panel { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="topbar">
+      <div>
+        <h1>Аналитика записей</h1>
+        <p style="margin:8px 0 0;color:#cfc7bd;">Здесь собраны доходы, статистика и история прошлых записей.</p>
+      </div>
+      <a class="back-link" href="active-records.html">← Назад к записям</a>
+    </div>
+    <div class="overview-grid">
+      <div class="overview-card">
+        <span class="label">Доход за месяц</span>
+        <p class="value" id="monthlyIncomeValue">0 грн</p>
+        <p class="note">Общий доход по всем записям, включая оплату картой и наличными.</p>
+      </div>
+      <div class="overview-card">
+        <span class="label">Записей всего</span>
+        <p class="value" id="totalRecordsValue">0</p>
+        <p class="note">Количество всех записанных услуг за текущий период.</p>
+      </div>
+      <div class="overview-card">
+        <span class="label">Средний чек</span>
+        <p class="value" id="averageCheckValue">0 грн</p>
+        <p class="note">Средняя стоимость одного сеанса клиента.</p>
+      </div>
+    </div>
+    <div class="chart-grid">
+      <div class="panel">
+        <h2>Доход по мастерам</h2>
+        <div class="bar-list">
+          <div class="bar-item">
+            <div class="bar-title"><span>Ольга</span><span id="olgaValue">0 грн</span></div>
+            <div class="bar-track"><div class="bar-fill" id="olgaFill" style="width:0%;"></div></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-title"><span>Марина</span><span id="marinaValue">0 грн</span></div>
+            <div class="bar-track"><div class="bar-fill" id="marinaFill" style="width:0%;"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel small">
+        <h2>История записей</h2>
+        <table class="table">
+          <thead>
+            <tr><th>Дата</th><th>Мастер</th><th>Сумма</th></tr>
+          </thead>
+          <tbody id="historyBody">
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script>
+    function loadAnalyticsRecords() {
+      const saved = localStorage.getItem('salonRecords');
+      return saved ? JSON.parse(saved) : [];
+    }
+
+    function formatCurrency(value) {
+      return `${value} грн`;
+    }
+
+    function getAnalyticsPrice(rec) {
+      return rec.service === 'Parallel (Manicure + Pedicure)' ? 1000 : (rec.price || 0);
+    }
+
+    function renderAnalytics() {
+      const records = loadAnalyticsRecords();
+      const totalRevenue = records.reduce((sum, rec) => sum + getAnalyticsPrice(rec), 0);
+      const totalRecords = records.length;
+      const averageCheck = totalRecords ? Math.round(totalRevenue / totalRecords) : 0;
+      const olgaRevenue = records.filter(rec => rec.master === 'Ольга').reduce((sum, rec) => sum + getAnalyticsPrice(rec), 0);
+      const marinaRevenue = records.filter(rec => rec.master === 'Марина').reduce((sum, rec) => sum + getAnalyticsPrice(rec), 0);
+      const maxRevenue = Math.max(olgaRevenue, marinaRevenue, 1);
+
+      document.getElementById('monthlyIncomeValue').textContent = formatCurrency(totalRevenue);
+      document.getElementById('totalRecordsValue').textContent = totalRecords;
+      document.getElementById('averageCheckValue').textContent = formatCurrency(averageCheck);
+      document.getElementById('olgaValue').textContent = formatCurrency(olgaRevenue);
+      document.getElementById('marinaValue').textContent = formatCurrency(marinaRevenue);
+      document.getElementById('olgaFill').style.width = `${Math.round((olgaRevenue / maxRevenue) * 100)}%`;
+      document.getElementById('marinaFill').style.width = `${Math.round((marinaRevenue / maxRevenue) * 100)}%`;
+
+      const historyBody = document.getElementById('historyBody');
+      if (!records.length) {
+        historyBody.innerHTML = '<tr><td colspan="3" style="color:#cfc7bd; text-align:center; padding: 20px 0;">Нет записей</td></tr>';
+        return;
+      }
+
+      const sortedRecords = records.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
+      historyBody.innerHTML = sortedRecords.map(rec => `
+        <tr>
+          <td>${rec.date}</td>
+          <td>${rec.master}</td>
+          <td>${formatCurrency(getAnalyticsPrice(rec))}</td>
+        </tr>
+      `).join('');
+    }
+
+
+    const savedPageStyle = localStorage.getItem('activeRecordsPageStyle') || 'white';
+    const supportedStyles = ['white', 'modern', 'retro', 'crimson', 'cyber'];
+    const nextStyle = supportedStyles.includes(savedPageStyle) ? savedPageStyle : 'white';
+    document.body.classList.add('style-' + nextStyle);
+
+    renderAnalytics();
+  </script>
+</body>
+</html>
